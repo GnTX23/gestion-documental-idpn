@@ -1,0 +1,30 @@
+<div id="company-matrix-settings">
+  <div id="matrix-alert" role="status" class="matrix-message" hidden></div>
+  <div class="matrix-layout" id="matrix-workspace" hidden>
+    <div class="card matrix-admin">
+      <div class="company-card-heading"><h2>Matriz documental</h2><p>Administra procedimientos, procesos, áreas, manuales y siglas de la empresa seleccionada.</p></div>
+      <form id="matrix-admin-form">
+        <input id="matrix-name" type="hidden">
+        <details class="matrix-section">
+          <summary>Tipos de documento y prefijos</summary>
+          <p class="matrix-hint">Formatos y Formularios pueden compartir siglas. Los Formularios no almacenan archivos.</p>
+          <div id="matrix-types"></div>
+        </details>
+        <details class="matrix-section matrix-category" id="matrix-government-section" open>
+          <summary>Procedimientos de Gobierno</summary>
+          <div class="form-group"><label for="matrix-government-directory">Directorio principal de Gobierno</label><input id="matrix-government-directory" placeholder="procedimientosDeGobierno" required></div>
+          <div class="matrix-section-title"><button id="matrix-add-government" type="button" class="btn btn-secondary">Agregar</button></div>
+          <div id="matrix-government" class="matrix-tree"></div>
+        </details>
+        <details class="matrix-section matrix-category" id="matrix-specific-section" open>
+          <summary>Procedimientos Específicos</summary>
+          <div class="form-group"><label for="matrix-specific-directory">Directorio principal de Específicos</label><input id="matrix-specific-directory" placeholder="procedimientosEspecificos" required></div>
+          <div class="matrix-section-title"><button id="matrix-add-process" type="button" class="btn btn-secondary">Agregar proceso</button></div>
+          <div id="matrix-specific" class="matrix-tree"></div>
+        </details>
+        <details class="matrix-section" id="matrix-manuals-settings"><summary>Manuales del Sistema de Gestión</summary><div class="matrix-fields"><div class="form-group"><label for="matrix-manual-prefix">Prefijo de manuales</label><input id="matrix-manual-prefix" maxlength="100" placeholder="MG" required></div><div class="form-group"><label for="matrix-manual-directory">Directorio de manuales</label><input id="matrix-manual-directory" placeholder="manualesDelSistemaDeGestion" required></div></div></details>
+        <button class="btn btn-primary" type="submit" id="matrix-save">Guardar matriz de esta empresa</button>
+      </form>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="es">
+{% set idpn_user = idpn_user|default(none) %}
+<head>
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administración De Páginas | IDPN</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static',filename='idpn-dopyme.png') }}">
+  <!-- Google Fonts & FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='dopyme-theme.css') }}">
+</head>
+<body>
+  {% include 'icons.html' %}
+
+  <div class="container">
+    <!-- Sidebar Navigation -->
+    <header class="sidebar app-header">
+      <div class="brand">
+        <img src="{{ url_for('static', filename='idpn-dopyme.png') }}" alt="IDPN Logo" class="brand-logo">
+        <div class="brand-title">Automatización de páginas en WordPress</div>
+      </div>
+      
+      <div class="nav-caption">Espacio de trabajo</div>
+      <nav class="nav-menu workspace-nav" aria-label="Espacio de trabajo">
+        <button type="button" class="nav-item active" id="nav-process1" onclick="switchProcessTab('create')"><svg class="ui-icon" aria-hidden="true"><use href="#icon-add"></use></svg><span class="nav-label"><strong>Gestión de documentos</strong></span></button>
+        <button type="button" {% if idpn_user and not idpn_user.can_edit_companies %}hidden{% endif %} class="nav-item" id="nav-settings" onclick="switchTab('settings')"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span class="nav-label"><strong>Configuración de empresas</strong></span></button>
+      </nav>
+      {% if idpn_user %}{% include 'account_controls.html' %}{% endif %}
+      <div class="sidebar-footer">
+        <p>IDPN Automation Tool</p>
+        <p>v1.0.0</p>
+      </div>
+    </header>
+
+    <!-- Main Content Panel -->
+    <div class="main-content">
+      
+      <!-- 1ER PROCESO: CREAR / INCRUSTAR TAB -->
+      <div class="tab-content active" id="tab-process1">
+        <div class="tab-header process-heading">
+          <div><h2>Gestión de documentos</h2>
+          <p>Selecciona el sitio donde se creará la página y luego una solicitud de Cognito.</p></div>
+          <button type="button" id="clear-document-form" class="btn btn-secondary" onclick="clearDocumentForm()"><svg class="ui-icon" aria-hidden="true"><use href="#icon-reset"></use></svg>Limpiar formulario</button>
+        </div>
+        
+        <div class="dashboard-grid">
+          <!-- Page Request Form P1 -->
+          <div class="card">
+            <div id="form-alert-p1" class="alert alert-error"></div>
+            <div id="form-success-p1" class="alert alert-success"></div>
+            <div class="form-group">
+              <label for="site-select-p1">Sitio de trabajo</label>
+              <select id="site-select-p1" required>
+                <option value="" disabled selected>Selecciona un sitio...</option>
+              </select>
+            </div>
+            {% if idpn_user and idpn_user.admin %}
+            <div class="form-group">
+              <label id="cognito-movement-label">Tipo de movimiento</label>
+              <div class="document-actions form-actions" role="radiogroup" aria-labelledby="cognito-movement-label">
+                <label class="action-choice"><input type="radio" name="cognito-movement" value="alta" checked><span>Alta</span></label>
+                <label class="action-choice"><input type="radio" name="cognito-movement" value="cambio"><span>Cambio</span></label>
+                <label class="action-choice"><input type="radio" name="cognito-movement" value="baja"><span>Baja</span></label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="cognito-pending-select">Solicitudes pendientes de Cognito</label>
+              <select id="cognito-pending-select" aria-label="Solicitud de Cognito" disabled>
+                <option value="">Selecciona primero el sitio de trabajo</option>
+              </select>
+              <button type="button" class="btn btn-secondary" id="cognito-load-button" onclick="loadCognitoDrafts()" disabled>Cargar solicitudes</button>
+              <button type="button" class="btn btn-primary" id="cognito-draft-button" onclick="startCognitoDraft()" disabled>Crear y publicar página</button>
+            </div>
+            {% endif %}
+            <div hidden inert>
+            <form id="page-form-p1" onsubmit="return false">
+              <div class="form-group">
+                <label for="input-folio-p1">Folio</label>
+                <input type="text" id="input-folio-p1" placeholder="Ej. COD541403" required>
+                <p class="field-hint">Detecta automáticamente la empresa por su prefijo.</p>
+              </div>
+
+              <div class="form-group" id="campo-tipo-recurso-p1">
+                <label>Tipo de Recurso</label>
+                <div class="resource-choices">
+                  <label class="resource-choice">
+                    <input type="radio" name="input-embed-type-p1" value="document" checked>
+                    <span class="resource-choice-content"><span class="resource-icons"><svg class="ui-icon aws-icon" aria-hidden="true"><use href="#icon-s3"></use></svg><svg class="ui-icon azure-icon" aria-hidden="true"><use href="#icon-azure"></use></svg></span><span><strong>Documento</strong><small>Amazon S3 / Azure</small></span></span>
+                  </label>
+                  <label class="resource-choice">
+                    <input type="radio" name="input-embed-type-p1" value="form">
+                    <span class="resource-choice-content"><svg class="ui-icon" aria-hidden="true"><use href="#icon-form"></use></svg><span><strong>Formulario / Web</strong><small>Cognito y contenido web</small></span></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group" id="campo-politica-p1">
+                <label>
+                  Configuración Adicional
+                </label>
+                <label class="policy-toggle" for="input-is-politica-p1">
+                  <input type="checkbox" id="input-is-politica-p1" role="switch">
+                  <span class="policy-switch" aria-hidden="true"></span>
+                  <span>Es una política</span>
+                </label>
+              </div>
+
+              {% include 'document_fields.html' %}
+
+              <div class="form-group" id="campo-nombre-p1">
+                <label for="input-nombre-p1">Nombre del Documento</label>
+                <input type="text" id="input-nombre-p1" placeholder="Ej. CheckList-Arribo-Ingreso-de-Equipos-a-Planta" required>
+              </div>
+
+              <div class="form-group" id="campo-enlace-p1" hidden>
+                <label for="input-enlace-p1">Enlace del Formulario / Web</label>
+                <input type="url" id="input-enlace-p1" placeholder="https://...">
+              </div>
+
+              <div id="matrix-file-field" class="form-group"><label for="matrix-file">Documento</label><input id="matrix-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" required></div>
+              {% include 'document_classification.html' %}
+              <div id="matrix-plan-error" class="matrix-message matrix-error" role="alert" hidden></div>
+              <section id="matrix-result" class="matrix-result" aria-labelledby="matrix-result-title" hidden>
+                <div class="plan-summary-header">
+                  <span class="plan-summary-icon"><svg class="ui-icon" aria-hidden="true"><use href="#icon-form"></use></svg></span>
+                  <h3 id="matrix-result-title">Resumen de publicación</h3>
+                  <span id="matrix-result-action" class="plan-action-badge"></span>
+                </div>
+                <dl id="matrix-result-fields" class="plan-summary-grid"></dl>
+              </section>
+
+            </form>
+            </div>
+          </div>
+
+          <!-- Real-time Right Panel: Console & Live Browser Container -->
+          <div class="right-panel-placeholder" id="right-panel-container-p1">
+            <div class="right-panel-tabs" id="right-panel">
+              <div class="tabs-header">
+                <div class="terminal-buttons" style="margin-right: 12px; display: flex; gap: 8px; align-items: center;">
+                  <span class="terminal-button red" style="width: 10px; height: 10px; border-radius: 50%; background: #ff5f56;"></span>
+                  <span class="terminal-button yellow" style="width: 10px; height: 10px; border-radius: 50%; background: #ffbd2e;"></span>
+                  <span class="terminal-button green" style="width: 10px; height: 10px; border-radius: 50%; background: #27c93f;"></span>
+                </div>
+                <button type="button" class="tab-btn active" id="right-tab-browser-btn" onclick="switchRightTab('browser')" style="margin-left: 8px;">
+                  <svg class="ui-icon" aria-hidden="true"><use href="#icon-globe"></use></svg> Navegador
+                </button>
+                <button type="button" class="tab-btn" id="right-tab-console-btn" onclick="switchRightTab('console')">
+                  <i class="fa-solid fa-terminal"></i> Consola
+                </button>
+                <button type="button" id="preview-expand-btn" class="preview-expand-btn" onclick="togglePreviewSize()" aria-label="Ampliar visor" title="Ampliar visor" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-expand"></use></svg></button>
+              </div>
+              
+              <!-- Tab 1: Live Browser View -->
+              <div class="right-tab-content active" id="right-tab-browser">
+                <div class="browser-view-wrapper">
+                  <div class="browser-status-bar">
+                    <span class="status-indicator offline" id="browser-status-dot"></span>
+                    <span id="browser-status-text">Desconectado</span>
+                  </div>
+                  <div class="browser-screen-container" tabindex="0" id="browser-screen-container" title="Haz clic en la pantalla para interactuar. Usa el teclado para escribir.">
+                    <img id="browser-screencast" src="" alt="Transmisión del navegador" style="display: none;" draggable="false">
+                    <div class="browser-placeholder" id="browser-placeholder">
+                      <i class="fa-solid fa-window-maximize"></i>
+                      <p>Inicia la automatización para ver e interactuar con el navegador web en tiempo real.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tab 2: Console Terminal -->
+              <div class="right-tab-content" id="right-tab-console">
+                <div class="terminal-body" id="terminal-console">
+                  <div class="terminal-line">
+                    <span class="terminal-time">00:00:00</span>
+                    <span class="terminal-text info">Consola lista. Selecciona una solicitud y un sitio para comenzar.</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- SETTINGS TAB -->
+      <div class="tab-content" id="tab-settings">
+        <div class="tab-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+          <div>
+            <h2>Configuración de empresas</h2>
+            <p>Selecciona una empresa para configurar su sitio WordPress, estructura documental y almacenamiento.</p>
+          </div>
+          <button type="button" class="btn btn-primary company-create-btn" {% if idpn_user and not idpn_user.admin %}hidden{% endif %} onclick="createNewConfig()"><svg class="ui-icon" aria-hidden="true"><use href="#icon-add"></use></svg>Nueva empresa</button>
+        </div>
+
+        <div class="settings-grid" id="company-settings-layout">
+          <aside class="company-settings-menu card" aria-label="Menú de configuración">
+            <div class="company-menu-heading"><span>Configuración</span><button type="button" id="company-menu-toggle" class="company-menu-toggle" aria-label="Plegar menú de configuración" aria-expanded="true" aria-controls="company-menu-content" onclick="toggleCompanyMenu()"><svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron"></use></svg></button></div>
+            <div id="company-menu-content">
+              <div class="company-toolbar" id="company-toolbar">
+                <div class="form-group"><label for="config-company-select">Empresa</label><select id="config-company-select" onchange="selectConfig(this.value)"><option value="">Selecciona una empresa...</option></select></div>
+              </div>
+              <nav class="settings-tabs company-settings-tabs" aria-label="Apartados de configuración">
+                <button type="button" class="settings-tab-btn active" id="company-site-btn" aria-label="Sitio WordPress" title="Sitio WordPress" onclick="switchCompanySection('site')"><svg class="ui-icon" aria-hidden="true"><use href="#icon-wordpress"></use></svg><span class="company-menu-label">Sitio WordPress</span></button>
+                <button type="button" class="settings-tab-btn" id="company-destination-btn" aria-label="Almacenamiento" title="Almacenamiento" onclick="switchCompanySection('destination')"><svg class="ui-icon" aria-hidden="true"><use href="#icon-database"></use></svg><span class="company-menu-label">Almacenamiento</span></button>
+                <button type="button" class="settings-tab-btn" id="company-storage-btn" aria-label="Credenciales globales de almacenamiento" title="Credenciales globales de almacenamiento" {% if idpn_user and not idpn_user.admin %}hidden{% endif %} onclick="switchCompanySection('storage')"><svg class="ui-icon" aria-hidden="true"><use href="#icon-settings"></use></svg><span class="company-menu-label">Credenciales <span class="settings-scope">Global</span></span></button>
+              </nav>
+              <div class="company-toolbar-actions" id="company-delete-action" {% if idpn_user and not idpn_user.admin %}hidden{% endif %}><button type="button" class="btn btn-danger" id="config-delete-selected" onclick="deleteConfig(event, selectedConfigDomain)" disabled>Eliminar empresa</button></div>
+            </div>
+          </aside>
+          <div class="company-config-panels">
+            <div id="company-site-panel">
+          <!-- Config Details Form -->
+          <div class="card" id="config-detail-card" style="display: none;">
+            <div class="company-card-heading"><h2>Sitio WordPress</h2><p>Configura el sitio de la empresa, el prefijo del folio y el formulario de Cognito.</p></div>
+            <div id="settings-alert" class="alert alert-error"></div>
+            <div id="settings-success" class="alert alert-success"></div>
+            
+            <form id="settings-form" onsubmit="saveConfig(event)">
+              <input type="hidden" id="config-is-new" value="false">
+              
+              <div class="form-row company-identity-row">
+                <div class="form-group">
+                  <label for="config-name">Nombre del Sitio</label>
+                  <input type="text" id="config-name" placeholder="Ej. Ufara IDPN" required>
+                </div>
+                <div class="form-group">
+                  <label for="config-domain">Dominio (Archivo JSON)</label>
+                  <input type="text" id="config-domain" placeholder="Ej. ufara-idpn.net" required>
+                </div>
+                <div class="form-group">
+                  <label for="config-folio-prefix">Prefijo de Folio (Para auto-detectar el sitio)</label>
+                  <input type="text" id="config-folio-prefix" placeholder="Ej. COD, 305_, 91 (Vacío si no aplica)">
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="config-login-url">URL de Login</label>
+                  <input type="url" id="config-login-url" placeholder="https://dominio.com/wp-login.php" required>
+                </div>
+                <div class="form-group">
+                  <label for="config-create-url">URL Nueva Página</label>
+                  <input type="url" id="config-create-url" placeholder="https://dominio.com/wp-admin/post-new.php?post_type=page" required>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="config-cognito-platform">Plataforma en Cognito Forms</label>
+                <input type="text" id="config-cognito-platform" maxlength="200" placeholder="Ej. ECOTECPLAST">
+                <p class="field-hint">Escribe el nombre tal como llega en Cognito. Si lo dejas vacío, se usa el nombre del sitio.</p>
+              </div>
+
+              <div class="form-group">
+                <label for="config-title-case">Formato del nombre del documento</label>
+                <select id="config-title-case">
+                  <option value="title">Title Case · Manual de Gestión</option>
+                  <option value="upper">UPPER CASE · MANUAL DE GESTIÓN</option>
+                  <option value="lower">lower case · manual de gestión</option>
+                </select>
+              </div>
+
+              <!-- Sub tabs for plugins settings -->
+              <div class="settings-tabs">
+                <button type="button" class="settings-tab-btn active" id="subtab-um-btn" onclick="switchSubTab('um')">
+                  Ultimate Member
+                </button>
+                <button type="button" class="settings-tab-btn" id="subtab-astra-btn" onclick="switchSubTab('astra')">
+                  Astra Layout
+                </button>
+              </div>
+
+              <!-- Ultimate Member Config Panel -->
+              <div class="settings-tab-content active" id="subtab-um">
+                <div class="form-group" style="display: flex; align-items: center; gap: 10px;">
+                  <input type="checkbox" id="config-um-restrict" style="width: auto;" checked>
+                  <label for="config-um-restrict" style="margin-bottom: 0; cursor: pointer; text-transform: none;">¿Restringir el acceso a esta entrada?</label>
+                </div>
+
+                <div hidden>
+                  <label for="config-um-accessible">¿Quién puede acceder a esta entrada?</label>
+                  <select id="config-um-accessible">
+                    <option value="0">Todos</option>
+                    <option value="1">Usuarios desconectados</option>
+                    <option value="2" selected>Usuarios conectados</option>
+                  </select>
+                </div>
+
+                <div hidden inert>
+                  <div class="checkbox-grid">
+                    <label class="checkbox-label"><input type="checkbox" value="administrator" class="role-chk" checked> Administrator</label>
+                    <label class="checkbox-label"><input type="checkbox" value="editor" class="role-chk" checked> Editor</label>
+                    <label class="checkbox-label"><input type="checkbox" value="author" class="role-chk" checked> Author</label>
+                    <label class="checkbox-label"><input type="checkbox" value="contributor" class="role-chk" checked> Contributor</label>
+                    <label class="checkbox-label"><input type="checkbox" value="subscriber" class="role-chk"> Subscriber</label>
+                    
+                    <label class="checkbox-label"><input type="checkbox" value="um_nivel-1-top-manager" class="role-chk"> NIVEL 1 - TOP MANAGER</label>
+                    <label class="checkbox-label"><input type="checkbox" value="um_nivel-2-manager" class="role-chk"> NIVEL 2 - MANAGER</label>
+                    <label class="checkbox-label"><input type="checkbox" value="um_nivel-3-training" class="role-chk"> NIVEL 3 - Training</label>
+                    <label class="checkbox-label"><input type="checkbox" value="um_nivel-4-ejecutivo" class="role-chk"> NIVEL 4 - Ejecutivo</label>
+                    <label class="checkbox-label"><input type="checkbox" value="um_custom_role_3" class="role-chk"> Nivel 5 - Invitado/Cliente</label>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <div class="company-card-heading workspace-permissions-heading">
+                    <h3>Permisos por escritorio digital</h3>
+                    <p>Usa el nombre del escritorio tal como aparece en Cognito Forms y marca los perfiles autorizados.</p>
+                  </div>
+                  <div id="config-workspace-roles"></div>
+                  <div class="workspace-permissions-actions">
+                    <button type="button" id="workspace-add-button" class="btn btn-secondary" onclick="addWorkspaceRoles().focus()">Agregar escritorio</button>
+                    <button type="button" id="workspace-remove-selected" class="btn btn-secondary" onclick="removeSelectedWorkspaces()" disabled>Quitar seleccionados</button>
+                  </div>
+                  <p class="field-hint">Guarda la configuración del sitio para aplicar las bajas de escritorios.</p>
+                </div>
+                <div hidden>
+                  <label for="config-um-noaccess">¿Qué ocurre cuando los usuarios sin acceso intentan ver la entrada?</label>
+                  <select id="config-um-noaccess">
+                    <option value="0" selected>Mostrar el mensaje de acceso restringido</option>
+                    <option value="1">Redirigir al usuario</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Astra Settings Panel -->
+              <div class="settings-tab-content" id="subtab-astra">
+                <div class="form-group">
+                  <label for="config-astra-container">Container Layout</label>
+                  <select id="config-astra-container">
+                    <option value="default">Ajustes del personalizador</option>
+                    <option value="normal-width-container" selected>Normal</option>
+                    <option value="narrow-width-container">Estrecho</option>
+                    <option value="full-width-container">Ancho completo</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="config-astra-style">Estilo del Contenedor</label>
+                  <select id="config-astra-style">
+                    <option value="Predeterminado">Predeterminado</option>
+                    <option value="Sin caja">Sin caja</option>
+                    <option value="Recuadro" selected>Recuadro</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="config-astra-sidebar">Sidebar Layout</label>
+                  <select id="config-astra-sidebar">
+                    <option value="default">Predeterminado</option>
+                    <option value="no-sidebar" selected>Sin barra lateral</option>
+                    <option value="left-sidebar">Barra lateral izquierda</option>
+                    <option value="right-sidebar">Barra lateral derecha</option>
+                  </select>
+                </div>
+              </div>
+
+            </form>
+            {% if idpn_user and idpn_user.admin %}
+            <form id="wordpress-login-settings" onsubmit="saveWordPressLogin(event)" hidden>
+              <h3>Inicio automático en WordPress</h3>
+              <p id="wordpress-login-status" class="field-hint" role="status"></p>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="wordpress-login-username">Usuario de WordPress</label>
+                  <input id="wordpress-login-username" autocomplete="username" maxlength="320" required>
+                </div>
+                <div class="form-group">
+                  <label for="wordpress-login-password">Contraseña de WordPress</label>
+                  <input id="wordpress-login-password" type="password" autocomplete="new-password" maxlength="4096" required>
+                </div>
+              </div>
+              <div class="wordpress-login-actions">
+                <button type="submit" class="btn btn-primary">Guardar acceso automático</button>
+                <button type="button" class="btn btn-secondary" onclick="saveWordPressLogin(event, true)" hidden>Desactivar acceso automático</button>
+              </div>
+            </form>
+            {% endif %}
+            <button type="submit" form="settings-form" class="btn btn-primary company-settings-save">
+              <i class="fa-solid fa-floppy-disk"></i> Guardar Configuración del Sitio
+            </button>
+          </div>
+            </div>
+            <div id="company-matrix-panel" hidden>
+              {% include 'matrix.html' %}
+            </div>
+            <div id="company-destination-panel" hidden>
+              {% include 'company_storage.html' %}
+            </div>
+            <div id="company-storage-panel" hidden>
+              {% include 'storage_settings.html' %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>window.idpnUser = {{ idpn_user|tojson }};</script>
+  <script src="{{ url_for('static',filename='auth.js') }}"></script>
+  <script src="{{ url_for('static', filename='main.js') }}"></script>
+  <script src="{{ url_for('static', filename='matrix.js') }}"></script>
+</body>
+</html>
