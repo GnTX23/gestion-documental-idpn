@@ -1,4 +1,4 @@
-# Control Documental IDPN
+# Gestión Documental IDPN
 
 Panel para procesar solicitudes aprobadas de Cognito Forms y administrar las páginas documentales de WordPress. El webhook recibe las solicitudes al enviarlas y un administrador inicia cada operación desde **Gestión de documentos**.
 
