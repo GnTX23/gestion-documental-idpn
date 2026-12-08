@@ -136,12 +136,12 @@ def generate_gutenberg_html(site_config, page_data):
         viewer_url = 'https://view.officeapps.live.com/op/embed.aspx?src=' + quote(resource_url, safe='')
 
     title = nombre or get_doc_title_from_url(resource_url) or 'Documento'
-    show_pdf_with_word = resource_type == 'document' and is_pdf and download_filename.lower().endswith('.docx')
-    viewer_height = '1000' if show_pdf_with_word else '800'
+    show_pdf_with_office = resource_type == 'document' and is_pdf and download_filename.lower().endswith(('.docx', '.xlsx'))
+    viewer_height = '1000' if show_pdf_with_office else '800'
     viewer_style = ('display:block;width:100%;height:1000px;border:none;'
-                    if show_pdf_with_word else
+                    if show_pdf_with_office else
                     'display:block;width:100%;height:80vh;min-height:480px;max-height:1000px;border:0;')
-    viewer_margin = '0 auto 20px' if show_pdf_with_word else '0 auto'
+    viewer_margin = '0 auto 20px' if show_pdf_with_office else '0 auto'
     viewer_fallback = ''
     if resource_type != 'form':
         download_url = checked_url(page_data.get('download_url', '').strip() or resource_url)
@@ -153,12 +153,14 @@ def generate_gutenberg_html(site_config, page_data):
             'style="display:inline-flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;max-width:100%;padding:13px 24px;border:1px solid #173b57;border-radius:10px;background:#173b57;color:#fff;text-decoration:none;font:600 15px/1.4 system-ui,sans-serif;box-shadow:0 3px 8px rgba(23,59,87,.18);">'
             '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false" style="display:block;flex-shrink:0;">'
             '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-            f'{"Descargar documento Word" if download_filename.lower().endswith((".doc", ".docx")) else ("Descargar archivo PDF" if is_pdf else "Descargar documento")}</a>'
+            f'{"Descargar documento Word" if download_filename.lower().endswith((".doc", ".docx")) else ("Descargar archivo Excel" if download_filename.lower().endswith(".xlsx") else ("Descargar archivo PDF" if is_pdf else "Descargar documento"))}</a>'
         )
-        if show_pdf_with_word:
+        if show_pdf_with_office:
+            source_type = 'Excel' if download_filename.lower().endswith('.xlsx') else 'Word'
+            source_suffix = '.xlsx' if source_type == 'Excel' else '.docx'
             viewer_fallback = (
                 'Tu navegador no puede mostrar este PDF. Puedes '
-                f'<a href="{escape(download_url, quote=True)}">descargar el archivo en Word aquí</a>.'
+                f'<a href="{escape(download_url, quote=True)}">descargar el archivo en {source_type} aquí</a>.'
             )
             action = (
                 f'<a href="{escape(download_url, quote=True)}" download="{escape(download_filename, quote=True)}" '
@@ -166,7 +168,7 @@ def generate_gutenberg_html(site_config, page_data):
                 'style="background-color:#0073aa;color:#ffffff;padding:12px 24px;text-decoration:none;'
                 'border-radius:5px;font-weight:bold;display:inline-block;font-family:sans-serif;'
                 'box-shadow:0 2px 4px rgba(0,0,0,0.1);">'
-                '📥 Descargar formato en Word (.docx)</a>'
+                f'📥 Descargar formato en {source_type} ({source_suffix})</a>'
             )
     cognito_script = site_config.get('cognito_script', '').strip()
     cognito_section = (

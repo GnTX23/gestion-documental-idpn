@@ -41,6 +41,18 @@ def matches_site(entry, config):
     return bool(platform) and platform in (site_name, site_name.removesuffix(' idpn'))
 
 
+def _document_link(payload):
+    """Accept the JSON name used by either Cognito form for the source link."""
+    accepted = {'ligadeldocumento', 'ligadeldocumentoformulario'}
+    for name, raw_value in payload.items():
+        normalized = re.sub(r'[^a-z0-9]', '', name.casefold())
+        if normalized in accepted:
+            value = _text(raw_value, 4000)
+            if value:
+                return value
+    return ''
+
+
 def normalize_entry(payload):
     """Keep only fields needed for the later review/publishing workflow."""
     if not isinstance(payload, dict):
@@ -72,7 +84,7 @@ def normalize_entry(payload):
         'process': _text(payload.get('Proceso'), 200),
         'digital_workspace': _text(payload.get('EscritorioDigital'), 200),
         'movement': _text(payload.get('TipoDeMovimiento'), 80),
-        'document_url': _text(payload.get('LigaDelDocumento'), 4000),
+        'document_url': _document_link(payload),
         'pdf_url': _text(payload.get('DocumentoPDF'), 4000),
         'entry_status': _text(entry.get('Status'), 80),
         'entry_action': _text(entry.get('Action'), 80),

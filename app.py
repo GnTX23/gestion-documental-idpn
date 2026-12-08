@@ -18,7 +18,7 @@ from storage_download import storage_download
 from matrix_api import company_paths, load_company_matrix
 from document_matrix import plan_document
 from document_transfer import transfer_document
-from document_conversion import convert_azure_docx_to_pdf, convert_docx_to_pdf
+from document_conversion import convert_azure_office_to_pdf, convert_office_to_pdf
 from baja_records import prepare_record, attach_reference, save_record, finalize_folio
 from cognito_webhook import (
     cognito_webhook, document_history, entry_order, latest_cognito_change,
@@ -137,11 +137,11 @@ def run_in_background(config_data, session_file, page_data):
                         baja_record = prepare_record(plan, page_data['operation_id'], page_data['folio'])
                     source_file = page_data.get('temporary_file')
                     pdf_file = None
-                    if (source_file and Path(source_file).suffix.lower() == '.docx'
+                    if (source_file and Path(source_file).suffix.lower() in ('.docx', '.xlsx')
                             and plan['action'] in ('alta', 'version')):
-                        pdf_file = convert_docx_to_pdf(source_file, Path(source_file).parent)
+                        pdf_file = convert_office_to_pdf(source_file, Path(source_file).parent)
                         page_data['temporary_pdf'] = str(pdf_file)
-                        log_callback('Documento Word convertido a PDF.', 'success')
+                        log_callback('Documento convertido a PDF.', 'success')
                     stored = transfer_document(
                         plan, page_data['operation_id'], source_file,
                         derivative_file=str(pdf_file) if pdf_file else None,
@@ -170,7 +170,7 @@ def run_in_background(config_data, session_file, page_data):
                 log_callback('Generando el PDF de la solicitud en Azure...', 'info')
                 with app.app_context():
                     matrix = load_company_matrix(page_data['cognito_site'])
-                    page_data['enlace'] = convert_azure_docx_to_pdf(page_data['download_url'], matrix['storage'])
+                    page_data['enlace'] = convert_azure_office_to_pdf(page_data['download_url'], matrix['storage'])
                 log_callback('PDF listo para el visor de WordPress.', 'success')
 
             def remember_draft(post_id, url, confirmed, *, published=False, title=None):
@@ -522,12 +522,15 @@ def start_automation():
             else:
                 if not all(entry[key] for key in ('document_code', 'document_name', 'digital_workspace')):
                     raise ValueError('Faltan el código, nombre o escritorio digital.')
-                for key, suffix in (('pdf_url', '.pdf'), ('document_url', '.docx')):
+                if not entry['document_url']:
+                    raise ValueError('La liga del documento no llegó desde Cognito. Revisa el nombre JSON del campo y actualiza la solicitud.')
+                for key in ('pdf_url', 'document_url'):
                     if key == 'pdf_url' and not entry[key]:
                         continue
                     url = urlsplit(entry[key])
-                    if url.scheme != 'https' or not url.hostname or not unquote(url.path).lower().endswith(suffix):
-                        raise ValueError('El DOCX y el PDF, si viene incluido, deben tener ligas HTTPS válidas.')
+                    allowed = ('.pdf',) if key == 'pdf_url' else ('.docx', '.xlsx')
+                    if url.scheme != 'https' or not url.hostname or not unquote(url.path).lower().endswith(allowed):
+                        raise ValueError('El DOCX o XLSX y el PDF, si viene incluido, deben tener ligas HTTPS válidas.')
             data = dict(
                 site=site, folio=entry['folio'], codigo=entry['document_code'] or previous.get('document_code', ''),
                 nombre=(previous.get('document_name') if movement == 'baja' else None) or entry['document_name'],

@@ -8,7 +8,7 @@ Panel para procesar solicitudes aprobadas de Cognito Forms y administrar las pá
 | Cambio | Identifica la página por sitio y folio y actualiza los campos modificados en la misma publicación. |
 | Baja | Mueve la página a la Papelera, confirma el resultado y oculta el folio en Altas. La solicitud permanece en Cognito. |
 
-Si Cognito incluye una liga PDF, se usa para el visor. Si llega solo el DOCX, LibreOffice lo convierte y la app guarda el PDF junto al Word en el contenedor Azure de la empresa. Un PDF generado previamente para el mismo archivo puede reutilizarse. Si el destino está ocupado por un PDF ajeno a la conversión, indica la liga correspondiente en Cognito.
+Si Cognito incluye una liga PDF, se usa para el visor. Si llega un DOCX o XLSX sin PDF, LibreOffice lo convierte y la app guarda el PDF junto al archivo original, con el mismo nombre base, en el contenedor Azure de la empresa. La página muestra el PDF y conserva la descarga del DOCX o XLSX. Un PDF generado previamente para el mismo archivo puede reutilizarse. Si el destino está ocupado por un PDF ajeno a la conversión, indica la liga correspondiente en Cognito. En Excel, las hojas, áreas de impresión y saltos de página del archivo determinan cómo se distribuye el PDF.
 
 ## Instalación
 
@@ -36,9 +36,9 @@ Configura el proxy con esquema `http`, destino `idpn-documental`, puerto interno
 
 1. En **Configuración de empresas → Sitio WordPress**, registra el nombre del sitio, dominio, URL de login, URL de nueva página y plataforma de Cognito. Por ejemplo, el login puede ser `https://wordpress.example/wp-login.php` y la ruta de nueva página, `/wp-admin/post-new.php?post_type=page` en el mismo dominio.
 2. Define Astra y las reglas de Ultimate Member por escritorio digital. El nombre del escritorio debe coincidir con Cognito y los perfiles deben existir en WordPress. La cuenta debe tener acceso al editor de bloques y permisos para crear, actualizar y enviar páginas a la Papelera.
-3. Configura Azure en **Credenciales** y asigna el contenedor en **Almacenamiento** de la empresa. El DOCX debe estar en el contenedor configurado y la liga del PDF debe ser accesible para el visor.
+3. Configura Azure en **Credenciales** y asigna el contenedor en **Almacenamiento** de la empresa. El DOCX o XLSX debe estar en el contenedor configurado y la liga del PDF debe ser accesible para el visor.
 4. En **Inicio automático en WordPress**, guarda el acceso de ese sitio desde tu cuenta administradora. El sistema reutiliza la sesión válida y ofrece acceso manual en **Navegador** si WordPress requiere intervención.
-5. En Cognito Forms, abre **Build → Settings → Post JSON Data to a Website** y configura **Submit Entry Endpoint** con `https://panel.example/api/cognito/webhook/<token>`. Envía una solicitud aprobada de prueba, elige el sitio y el movimiento en el panel y confirma el resultado en **Consola**.
+5. En Cognito Forms, abre **Build → Settings → Post JSON Data to a Website** y configura **Submit Entry Endpoint** y **Update Entry Endpoint** con la misma URL `https://panel.example/api/cognito/webhook/<token>`. Así también llegan las aprobaciones o correcciones posteriores al envío inicial. Envía una solicitud aprobada de prueba, elige el sitio y el movimiento en el panel y confirma el resultado en **Consola**. Para recuperar una solicitud recibida antes de corregir el mapeo de campos, actualízala en Cognito para que envíe una nueva versión.
 
 ## Arquitectura y mantenimiento
 
@@ -47,7 +47,7 @@ Configura el proxy con esquema `http`, destino `idpn-documental`, puerto interno
 | `app.py` | Panel Flask, configuración de empresas y ejecución de operaciones. |
 | `cognito_webhook.py` | Webhook, bandeja de pendientes y referencias de WordPress. |
 | `automation.py` | Inicio de sesión, edición, publicación y Papelera con Playwright. |
-| `document_conversion.py` | Conversión de DOCX a PDF con LibreOffice. |
+| `document_conversion.py` | Conversión de DOCX y XLSX a PDF con LibreOffice. |
 | `storage_providers.py` | Acceso a Azure Blob Storage y Amazon S3. |
 | `auth.py` | Usuarios, sesiones y permisos del panel. |
 | `templates/` y `static/` | Interfaz, filtros y seguimiento en vivo. |

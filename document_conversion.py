@@ -1,4 +1,4 @@
-"""DOCX-to-PDF conversion using the LibreOffice installation in the app container."""
+"""Office-to-PDF conversion using LibreOffice in the app container."""
 
 from pathlib import Path
 from hashlib import sha256
@@ -7,8 +7,11 @@ import tempfile
 from urllib.parse import unquote, urlsplit
 
 
-def convert_docx_to_pdf(source_path, output_dir, timeout=180):
-    """Convert one DOCX file to PDF and return the generated PDF path.
+OFFICE_FILTERS = {'.docx': 'writer_pdf_Export', '.xlsx': 'calc_pdf_Export'}
+
+
+def convert_office_to_pdf(source_path, output_dir, timeout=180):
+    """Convert one DOCX or XLSX file to PDF and return the generated PDF path.
 
     LibreOffice is started with a private temporary profile so simultaneous
     conversions do not contend for the same user profile lock.
@@ -16,10 +19,11 @@ def convert_docx_to_pdf(source_path, output_dir, timeout=180):
     source = Path(source_path)
     destination_dir = Path(output_dir)
 
-    if source.suffix.lower() != ".docx":
-        raise ValueError("El archivo de entrada debe tener extensión .docx.")
+    suffix = source.suffix.lower()
+    if suffix not in OFFICE_FILTERS:
+        raise ValueError("El archivo de entrada debe tener extensión .docx o .xlsx.")
     if not source.is_file():
-        raise FileNotFoundError(f"No existe el documento Word: {source}")
+        raise FileNotFoundError(f"No existe el documento: {source}")
 
     destination_dir.mkdir(parents=True, exist_ok=True)
     pdf_path = destination_dir / f"{source.stem}.pdf"
@@ -30,7 +34,7 @@ def convert_docx_to_pdf(source_path, output_dir, timeout=180):
             "--headless",
             f"-env:UserInstallation={Path(profile_dir).as_uri()}",
             "--convert-to",
-            "pdf:writer_pdf_Export",
+            f"pdf:{OFFICE_FILTERS[suffix]}",
             "--outdir",
             str(destination_dir),
             str(source),
@@ -65,8 +69,13 @@ def convert_docx_to_pdf(source_path, output_dir, timeout=180):
     return pdf_path
 
 
-def convert_azure_docx_to_pdf(document_url, storage):
-    """Store the generated PDF beside its source DOCX in Azure."""
+def convert_docx_to_pdf(source_path, output_dir, timeout=180):
+    """Keep the existing DOCX conversion entry point."""
+    return convert_office_to_pdf(source_path, output_dir, timeout)
+
+
+def convert_azure_office_to_pdf(document_url, storage):
+    """Store the generated PDF beside its source DOCX or XLSX in Azure."""
     from azure.core.exceptions import AzureError
     from azure.storage.blob import BlobClient
     from storage_providers import LIMIT, StorageError, make_storage
@@ -77,14 +86,15 @@ def convert_azure_docx_to_pdf(document_url, storage):
     if (storage.get('provider') != 'azure' or not storage.get('account')
             or not storage.get('target')):
         raise ValueError('Configura la cuenta y el contenedor Azure de la empresa.')
+    suffix = Path(path[1]).suffix.lower() if len(path) == 2 else ''
     if (source.scheme != 'https' or source.netloc.lower() != expected_host
             or len(path) != 2 or path[0] != storage['target']
-            or not path[1].lower().endswith('.docx')):
-        raise ValueError('El DOCX debe estar en el contenedor Azure configurado para la empresa.')
+            or suffix not in OFFICE_FILTERS):
+        raise ValueError('El DOCX o XLSX debe estar en el contenedor Azure configurado para la empresa.')
 
     backend = make_storage(dict(storage))
     source_key = path[1]
-    pdf_key = source_key[:-5] + '.pdf'
+    pdf_key = source_key[:-len(suffix)] + '.pdf'
     content, source_etag = backend.get(source_key)
     digest = sha256(content).hexdigest()
     metadata = {
@@ -102,13 +112,13 @@ def convert_azure_docx_to_pdf(document_url, storage):
         raise ValueError('Ya existe un PDF con ese nombre en Azure. Indica su liga en Cognito si corresponde al documento.')
     if properties is None or properties.metadata.get('source_sha256') != digest:
         with tempfile.TemporaryDirectory(prefix='idpn-cognito-pdf-') as directory:
-            source_file = Path(directory) / 'documento.docx'
+            source_file = Path(directory) / f'documento{suffix}'
             source_file.write_bytes(content)
-            pdf = convert_docx_to_pdf(source_file, directory)
+            pdf = convert_office_to_pdf(source_file, directory)
             if pdf.stat().st_size > LIMIT:
                 raise ValueError('El PDF generado excede el límite de 15 MiB.')
             if backend.call(backend.blob(source_key).get_blob_properties).etag != source_etag:
-                raise ValueError('El Word cambió en Azure durante la conversión. Vuelve a ejecutar la solicitud.')
+                raise ValueError('El documento cambió en Azure durante la conversión. Vuelve a ejecutar la solicitud.')
             try:
                 backend.put(pdf_key, pdf.read_bytes(), mime='application/pdf', metadata=metadata,
                             etag=properties.etag if properties else None)
@@ -126,3 +136,8 @@ def convert_azure_docx_to_pdf(document_url, storage):
     except AzureError:
         raise ValueError('El PDF se guardó en Azure, pero su enlace no es accesible desde el visor de WordPress.') from None
     return url
+
+
+def convert_azure_docx_to_pdf(document_url, storage):
+    """Keep the existing Azure conversion entry point."""
+    return convert_azure_office_to_pdf(document_url, storage)
